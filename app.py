@@ -26,9 +26,21 @@ ADD_DEST_OPTION = "➕ 도착지 추가하기"
 # =========================
 # GitHub 자동 커밋 설정
 # =========================
-GITHUB_OWNER = "myjeong14-cmyk"
-GITHUB_REPO = "hrdk-report-generater"
-GITHUB_BRANCH = "main"
+def _secret(key, default):
+    """Streamlit secrets에 값이 있으면 그것을, 없으면 기본값을 쓴다."""
+    try:
+        if key in st.secrets:
+            return str(st.secrets[key]).strip()
+    except Exception:
+        pass
+    return os.environ.get(key, default)
+
+
+# 저장소 정보는 Streamlit Secrets(GITHUB_OWNER / GITHUB_REPO / GITHUB_BRANCH)에서 읽는다.
+# 계정을 옮기거나 다른 직원에게 인계할 때는 코드 수정 없이 Secrets만 바꾸면 된다.
+GITHUB_OWNER = _secret("GITHUB_OWNER", "myjeong14-cmyk")
+GITHUB_REPO = _secret("GITHUB_REPO", "hrdk-report-generater")
+GITHUB_BRANCH = _secret("GITHUB_BRANCH", "main")
 GITHUB_API_BASE = f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPO}/contents"
 GITHUB_RAW_BASE = f"https://raw.githubusercontent.com/{GITHUB_OWNER}/{GITHUB_REPO}/{GITHUB_BRANCH}"
 
@@ -1148,12 +1160,12 @@ def add_destination_dialog():
                 st.rerun()
             else:
                 st.session_state.pending_dest_selection = name
-                st.warning(
-                    "도착지는 이번 세션에 추가됐지만 GitHub 커밋에 실패했습니다. "
-                    "앱이 재시작되면 이 도착지 정보가 사라질 수 있습니다.\n\n"
+                # 실패 시에는 rerun 하지 않는다 (rerun 하면 오류 메시지가 바로 사라짐)
+                st.error(
+                    f"GitHub 저장 실패 — 저장소: {GITHUB_OWNER}/{GITHUB_REPO} ({GITHUB_BRANCH})\n\n"
+                    "이번 세션에서만 임시로 쓸 수 있고, 앱이 재시작되면 사라집니다.\n\n"
                     f"{dest_err or ''} {img_err or ''}".strip()
                 )
-                st.rerun()
 
     if cancel_clicked:
         fallback = next(iter(DESTINATION_DB), ADD_DEST_OPTION)
