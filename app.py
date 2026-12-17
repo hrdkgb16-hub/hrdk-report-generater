@@ -94,8 +94,27 @@ def github_commit_file(path_in_repo, content_bytes, commit_message):
 
 def github_fetch_file(path_in_repo):
     """저장소에서 path_in_repo 경로의 파일 내용을 raw bytes로 가져온다. 실패 시 None."""
+    # raw.githubusercontent.com 은 약 5분간 캐시되어, 방금 커밋한 내용이 바로 안 보인다.
+    # 그래서 캐시 없는 Contents API로 먼저 읽고, 실패할 때만 raw 주소를 쓴다.
+    headers = _github_headers() or {}
+    headers["Accept"] = "application/vnd.github.raw+json"
     try:
-        resp = requests.get(f"{GITHUB_RAW_BASE}/{path_in_repo}", timeout=10)
+        resp = requests.get(
+            f"{GITHUB_API_BASE}/{path_in_repo}",
+            headers=headers,
+            params={"ref": GITHUB_BRANCH},
+            timeout=10,
+        )
+        if resp.status_code == 200:
+            return resp.content
+    except Exception:
+        pass
+    try:
+        resp = requests.get(
+            f"{GITHUB_RAW_BASE}/{path_in_repo}",
+            params={"t": int(time.time())},
+            timeout=10,
+        )
         if resp.status_code == 200:
             return resp.content
     except Exception:
